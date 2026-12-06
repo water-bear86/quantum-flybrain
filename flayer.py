@@ -274,13 +274,13 @@ class Flayer:
                     addr = measure_candidate(cand)
                     secret = cand
                     priv = int(hashlib.sha256(cand.encode()).hexdigest(), 16)
+                    self.recent.append(cand)         # word for the background
                 else:
                     k = random.getrandbits(160) or 1  # raw keyspace
                     addr = pubkey_to_address(k)
                     secret = format(k,'064x')
                     priv = k
                 self.attempts += 1
-                self.recent.append(secret)
                 if len(self.recent) > 200: self.recent = self.recent[-100:]
                 if addr in LEGEND_ADDRS:   # will never happen
                     hit = next(t["name"] for t in LEGEND_TARGETS if t["addr"] == addr)
