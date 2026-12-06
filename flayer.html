@@ -16,7 +16,7 @@
   body{background:var(--bg);color:var(--on);font-family:var(--mono);overflow:hidden;-webkit-font-smoothing:antialiased}
   #scene{position:fixed;inset:0;z-index:0;cursor:grab}
   #scene:active{cursor:grabbing}
-  #wordrain{position:fixed;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen}
+  #wordrain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.8}
   #vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
     background:radial-gradient(120% 90% at 50% 45%,transparent 38%,rgba(6,7,9,.5) 76%,rgba(4,5,7,.92) 100%)}
   #flash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;
@@ -364,7 +364,7 @@ let wordPool=[];
 const wr=document.getElementById('wordrain'), wctx=wr.getContext('2d');
 let wordCols=[];
 function resizeWordRain(){
-  const dpr=Math.min(devicePixelRatio,2);
+  const dpr=Math.min(devicePixelRatio,1.5);
   wr.width=innerWidth*dpr; wr.height=innerHeight*dpr;
   wr.style.width=innerWidth+'px'; wr.style.height=innerHeight+'px';
   wctx.setTransform(dpr,0,0,dpr,0,0);
@@ -372,19 +372,22 @@ function resizeWordRain(){
   wordCols=Array.from({length:n},(_,i)=>({x:i*colW+Math.random()*6, y:Math.random()*innerHeight, s:.5+Math.random()*1.5, w:pickWord()}));
 }
 function pickWord(){ return wordPool.length?wordPool[(Math.random()*wordPool.length)|0]:''; }
-function drawWordRain(){
+let lastWr=0;
+function drawWordRain(t){
+  requestAnimationFrame(drawWordRain);
+  if(t-lastWr<33) return;   // ~30fps, eases compositing cost
+  lastWr=t;
   wctx.clearRect(0,0,innerWidth,innerHeight);
   wctx.font='9px "Space Mono",monospace';
   for(const c of wordCols){
     if(!c.w) c.w=pickWord();
     wctx.fillStyle='rgba(142,213,255,'+(0.18+Math.random()*0.28).toFixed(2)+')';
     if(c.w) wctx.fillText(c.w,c.x,c.y);
-    c.y+=c.s;
+    c.y+=c.s*2;
     if(c.y>innerHeight+20){ c.y=-20-Math.random()*innerHeight; c.w=pickWord(); c.s=.5+Math.random()*1.5; }
   }
-  requestAnimationFrame(drawWordRain);
 }
-resizeWordRain(); drawWordRain();
+resizeWordRain(); requestAnimationFrame(drawWordRain);
 connect();
 
 const clock=new THREE.Clock();
