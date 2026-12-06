@@ -1,0 +1,19 @@
+# secrets — never commit
+kyber_sk.b64
+kyber_pk.b64
+*.pem
+*.b64
+*.key
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# logs / transcripts
+*.log
+debate.json
+
+# os
+.DS_Store

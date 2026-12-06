@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE FLAYER — quantum key search</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --primary:#8ED5FF;--secondary:#A0FFC3;--tertiary:#E1BFFF;--warning:#FBBF24;--error:#FFB4AB;
+    --bg:#0C0E11;--on:#E2E2E6;--muted:#9CA3AF;--outline:#6E7980;--ov:#2F3339;
+    --mono:"Space Mono",monospace;--disp:"Space Grotesk",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--on);font-family:var(--mono);overflow:hidden;-webkit-font-smoothing:antialiased}
+  #scene{position:fixed;inset:0;z-index:0;cursor:grab}
+  #scene:active{cursor:grabbing}
+  #vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 45%,transparent 38%,rgba(6,7,9,.5) 76%,rgba(4,5,7,.92) 100%)}
+  #flash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;
+    background:radial-gradient(circle at 50% 50%,rgba(251,191,36,.55),rgba(251,191,36,0) 60%)}
+  #flash.on{opacity:1}
+
+  .hud{position:fixed;inset:0;z-index:2;pointer-events:none;display:grid;grid-template-rows:auto 1fr auto;padding:18px clamp(14px,2.2vw,28px) 16px}
+  .hud > *{pointer-events:none}
+  .hud button,.hud .panel{pointer-events:auto}
+
+  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ov);padding-bottom:12px}
+  .brand{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .brand-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  h1{font-family:var(--disp);font-weight:700;font-size:clamp(22px,3.4vw,38px);letter-spacing:-.5px;line-height:1;
+    background:linear-gradient(92deg,var(--primary),var(--secondary) 52%,var(--tertiary));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .live-dot{width:9px;height:9px;border-radius:50%;background:var(--secondary);box-shadow:0 0 10px var(--secondary),0 0 22px var(--secondary);animation:pulse 1.5s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+  #state-badge{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);border:1px solid var(--ov);padding:3px 8px;border-radius:3px;white-space:nowrap}
+  .sub{font-size:12.5px;color:var(--muted);max-width:64ch;text-wrap:pretty;margin-top:2px}
+  .top-right{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:flex-end}
+  .btn{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;border-radius:5px;padding:9px 14px;cursor:pointer;border:1px solid var(--ov);background:rgba(26,28,31,.6);color:var(--primary);transition:.12s}
+  .btn:hover{border-color:var(--primary)}
+  .btn.primary{background:var(--primary);color:#00354A;border-color:var(--primary);font-weight:700}
+  .btn.danger{background:var(--warning);color:#451A03;border-color:var(--warning);font-weight:700}
+
+  .mid{display:grid;grid-template-columns:minmax(210px,280px) 1fr minmax(230px,310px);gap:clamp(10px,1.6vw,22px);align-items:stretch;min-height:0;padding:14px 0}
+  .rail{display:flex;flex-direction:column;gap:12px;justify-content:center;min-height:0}
+  .panel{background:linear-gradient(180deg,rgba(20,23,27,.7),rgba(12,14,17,.6));border:1px solid var(--ov);border-radius:10px;padding:12px 13px;
+    backdrop-filter:blur(8px) saturate(1.1);-webkit-backdrop-filter:blur(8px) saturate(1.1);box-shadow:0 8px 30px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.03)}
+  .p-head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--ov);padding-bottom:7px;margin-bottom:9px}
+  .p-title{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;margin:0}
+  .p-tag{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .big{font-family:var(--disp);font-weight:700;font-size:clamp(26px,4.4vw,42px);letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:11px;padding:5px 0;border-bottom:1px dashed rgba(110,121,128,.16);font-variant-numeric:tabular-nums}
+  .kv:last-child{border:0}
+  .kv .k{color:var(--muted);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;align-self:center}
+  .bar{height:8px;border-radius:4px;background:rgba(26,28,31,.8);overflow:hidden;border:1px solid var(--ov);margin:7px 0}
+  .bar>i{display:block;height:100%;width:0;transition:width .4s cubic-bezier(.2,0,0,1)}
+  .c-primary{color:var(--primary)!important}.c-secondary{color:var(--secondary)!important}.c-tertiary{color:var(--tertiary)!important}
+  .c-warning{color:var(--warning)!important}.c-error{color:var(--error)!important}
+
+  .legend{padding:9px 0;border-bottom:1px solid rgba(110,121,128,.16)}
+  .legend:last-child{border:0}
+  .legend .nm{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase}
+  .legend .bal{font-family:var(--disp);font-weight:700;font-size:16px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+  .legend .st{font-size:10px;color:var(--muted);margin-top:1px}
+  .legend .ad{font-size:9px;color:var(--outline);word-break:break-all;margin-top:3px;font-variant-numeric:tabular-nums}
+
+  .center-cap{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center;white-space:nowrap;pointer-events:none;text-shadow:0 1px 8px #000}
+  .center-cap b{color:var(--primary);font-weight:400}
+  .center-wrap{position:relative;min-height:0}
+
+  .toast{position:fixed;z-index:6;left:50%;top:22%;transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;
+    font-family:var(--disp);font-weight:700;font-size:clamp(20px,3vw,34px);letter-spacing:-.5px;text-align:center;
+    color:var(--warning);text-shadow:0 0 30px rgba(251,191,36,.6);transition:opacity .3s,transform .3s}
+  .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .toast .sm{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.2em;color:var(--on);margin-top:6px;text-transform:uppercase}
+
+  @media (max-width:1080px){
+    .mid{grid-template-columns:1fr;overflow:auto;justify-content:start}
+    .rail{flex-direction:row;flex-wrap:wrap;justify-content:flex-start}
+    .rail .panel{flex:1 1 240px}
+    .center-wrap{display:none}
+    .sub{display:none}
+  }
+</style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+  <div class="toast" id="toast">COLLAPSED<span class="sm" id="toast-sub">a branch survived</span></div>
+
+  <div class="hud">
+    <header class="top">
+      <div class="brand">
+        <div class="brand-line">
+          <h1>THE FLAYER</h1>
+          <span class="live-dot"></span>
+          <span id="state-badge">SUPERPOSITION</span>
+        </div>
+        <p class="sub">A real secp256k1 key search. The keyspace is held in superposition; each candidate is measured and checked against three entangled legends. It cracked the test wallet.</p>
+      </div>
+      <div class="top-right">
+        <span class="p-tag" style="align-self:center">auto-running · 24/7 · no input needed</span>
+      </div>
+    </header>
+
+    <div class="mid">
+      <div class="rail">
+        <div class="panel">
+          <div class="p-head"><h2 class="p-title">Live Search</h2><span class="p-tag" id="rate">0 keys/s</span></div>
+          <div class="big" id="attempts">0</div>
+          <div class="p-tag" style="margin:3px 0 8px">keys measured</div>
+          <div class="bar"><i id="bar" style="background:linear-gradient(90deg,var(--secondary),var(--primary))"></i></div>
+          <div class="p-tag" style="margin-bottom:6px"><span id="pct">0.000000</span>% of 2¹⁶⁰</div>
+          <div class="kv"><span class="k">Elapsed</span><span class="v" id="elapsed">0.0s</span></div>
+          <div class="kv"><span class="k">Coherence</span><span class="v c-tertiary" id="coh-val">0.500</span></div>
+          <div class="bar"><i id="coh-bar" style="background:linear-gradient(90deg,var(--tertiary),var(--primary));width:50%"></i></div>
+          <div class="kv"><span class="k">Entangled</span><span class="v c-primary" id="ent">3</span></div>
+        </div>
+      </div>
+
+      <div class="center-wrap">
+        <div class="center-cap">drag to orbit · <b>scroll</b> to dive · the flybrain <b>measures</b> every candidate</div>
+      </div>
+
+      <div class="rail">
+        <div class="panel">
+          <div class="p-head"><h2 class="p-title">Entangled Legends</h2><span class="p-tag" id="ent-count">3 · one search</span></div>
+          <div id="legends"></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:center">
+      <div class="panel" style="min-width:min(560px,90vw)">
+        <div class="p-head"><h2 class="p-title">Collapse Log</h2><span class="p-tag" id="phase-tag">idle</span></div>
+        <div class="kv"><span class="k">Status</span><span class="v" id="status">idle</span></div>
+        <div class="kv"><span class="k">Collapsed branch</span><span class="v c-warning" id="found">—</span></div>
+        <div id="proof" class="p-tag" style="margin-top:6px;line-height:1.5;word-break:break-all"></div>
+      </div>
+    </div>
+  </div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COL = { primary:0x8ED5FF, secondary:0xA0FFC3, tertiary:0xE1BFFF, warning:0xFBBF24, error:0xFFB4AB, dim:0x9CA3AF, bg:0x0C0E11 };
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(COL.bg, 0.0015);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 1, 4000);
+camera.position.set(0, 140, 460);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 10, 0);
+controls.enableDamping = true; controls.dampingFactor = 0.06;
+controls.minDistance = 180; controls.maxDistance = 900;
+controls.maxPolarAngle = Math.PI*0.495;
+controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.5;
+
+scene.add(new THREE.AmbientLight(0x334155, 0.9));
+const l1=new THREE.PointLight(COL.primary,900,1600); l1.position.set(-220,120,160); scene.add(l1);
+const l2=new THREE.PointLight(COL.tertiary,900,1600); l2.position.set(220,80,-120); scene.add(l2);
+
+(function(){const N=2200,pos=new Float32Array(N*3),col=new Float32Array(N*3),c=new THREE.Color();
+ for(let i=0;i<N;i++){const r=900+Math.random()*1800,t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1);
+  pos[i*3]=r*Math.sin(p)*Math.cos(t);pos[i*3+1]=r*Math.cos(p)*.6+100;pos[i*3+2]=r*Math.sin(p)*Math.sin(t);
+  c.setHex([COL.primary,COL.secondary,COL.tertiary,0xffffff][i%4]).multiplyScalar(.4+Math.random()*.6);
+  col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,vertexColors:true,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending})));})();
+
+function radialTex(){const s=256,cv=document.createElement('canvas');cv.width=cv.height=s;const g=cv.getContext('2d');
+ const gr=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(142,213,255,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');
+ g.fillStyle=gr;g.fillRect(0,0,s,s);return new THREE.CanvasTexture(cv);}
+const glowTex=radialTex();
+
+const bUni={uTime:{value:0},uBoost:{value:0},uCollapse:{value:0},uScale:{value:renderer.getPixelRatio()*260.0}};
+const bMat=new THREE.ShaderMaterial({uniforms:bUni,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute float aPhase,aStage,aRand; uniform float uTime,uBoost,uCollapse,uScale; varying float vFire; varying vec3 vCol;
+  void main(){float act=sin(uTime*2.4-aStage*6.2831+aPhase);float fire=smoothstep(0.62-uBoost*0.3-uCollapse*0.25,1.0,act);
+   vec3 p=position*(1.0+fire*0.07);vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;
+   gl_PointSize=(fire*9.0+1.2)*(uScale/-mv.z);vFire=fire;
+   vec3 cyan=vec3(.557,.835,1.),mint=vec3(.627,1.,.765),violet=vec3(.882,.749,1.),amber=vec3(.984,.749,.141);
+   vec3 fc=(aStage>.34&&aStage<.66)?amber:mix(cyan,mix(mint,violet,aRand),.6);
+   vCol=mix(vec3(.08,.10,.13),fc,fire);}`,
+ fragmentShader:`varying float vFire; varying vec3 vCol;
+  void main(){vec2 d=gl_PointCoord-.5;float r=length(d);if(r>.5)discard;
+   float a=smoothstep(.5,0.,r)*(.05+vFire*.6);
+   gl_FragColor=vec4(vCol*0.85,a);}`});
+
+// real Virtual Fly Brain mesh (adult subesophageal zone) — centered surface + firing neurons
+const BRAIN_CENTER={x:314.268,y:211.192,z:89.492}, BRAIN_SCALE=1.7;
+const brainGroup=new THREE.Group();
+brainGroup.scale.setScalar(BRAIN_SCALE);
+let brain=null;
+new OBJLoader().load('/virtualflybrain.obj', (obj)=>{
+  let src=null;
+  obj.traverse(o=>{
+    if(o.geometry && o.geometry.attributes.position){
+      if(!src) src=o.geometry.attributes.position;
+      // faint lit surface, centered, so the real brain shape reads clearly
+      const sm=new THREE.Mesh(o.geometry,new THREE.MeshBasicMaterial({
+        color:0x8ED5FF, wireframe:true, transparent:true, opacity:.05, depthWrite:false}));
+      sm.position.set(-BRAIN_CENTER.x,-BRAIN_CENTER.y,-BRAIN_CENTER.z);
+      brainGroup.add(sm);
+    }
+  });
+  if(!src){ console.warn('no vertices in OBJ'); return; }
+  const n=src.count;
+  const stride=Math.max(1,Math.floor(n/18000));   // subsample to ~18k points so firings read individually
+  const m=Math.floor(n/stride);
+  const pos=new Float32Array(m*3),ph=new Float32Array(m),stg=new Float32Array(m),rnd=new Float32Array(m);
+  for(let i=0;i<m;i++){
+    const j=i*stride;
+    pos[i*3]=(src.getX(j)-BRAIN_CENTER.x); pos[i*3+1]=(src.getY(j)-BRAIN_CENTER.y); pos[i*3+2]=(src.getZ(j)-BRAIN_CENTER.z);
+    ph[i]=Math.random()*Math.PI*2;
+    stg[i]=Math.min(1,Math.max(0,(src.getX(j)-215.216)/198.103));   // sensory→motor along x
+    rnd[i]=Math.random();
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.setAttribute('aPhase',new THREE.BufferAttribute(ph,1));
+  g.setAttribute('aStage',new THREE.BufferAttribute(stg,1));
+  g.setAttribute('aRand',new THREE.BufferAttribute(rnd,1));
+  brain=new THREE.Points(g,bMat); brainGroup.add(brain);
+  scene.add(brainGroup);
+}, undefined, (e)=>{ console.warn('OBJ load failed', e); });
+
+const LEGENDS=[
+  {name:'HOWELLS', col:COL.warning},
+  {name:'NEVER-SENT', col:COL.primary},
+  {name:'THOMAS', col:COL.tertiary},
+];
+function labelSprite(text,color){const s=256,cv=document.createElement('canvas');cv.width=s;cv.height=64;const g=cv.getContext('2d');
+ g.font='700 30px "Space Mono",monospace';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#'+color.toString(16).padStart(6,'0');g.fillText(text,s/2,32);
+ const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sp.scale.set(64,16,1);return sp;}
+const nodeGeo=new THREE.IcosahedronGeometry(9,0);
+const nodes=LEGENDS.map((L,i)=>{
+  const g=new THREE.Group();
+  const m=new THREE.Mesh(nodeGeo,new THREE.MeshStandardMaterial({color:L.col,emissive:L.col,emissiveIntensity:1.2,metalness:.3,roughness:.35}));
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:L.col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.8}));sp.scale.set(130,130,1);
+  const lbl=labelSprite(L.name,L.col);lbl.position.y=20;
+  g.add(m);g.add(sp);g.add(lbl);scene.add(g);return {g,L,i};});
+
+const threads=nodes.map(()=>{const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
+ const ln=new THREE.Line(gg,new THREE.LineBasicMaterial({color:COL.primary,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(ln);return ln;});
+
+const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.5,0.4,0.25);composer.addPass(bloom);
+
+let phase=0, boost=0, collapse=0, mode='idle', rate=0, coherence=.5;
+let pingIdx=-1, pingT=0;
+let lastMode='';
+const $=id=>document.getElementById(id);
+
+function setMode(m){
+  if(m===lastMode) return; lastMode=m;
+  $('state-badge').textContent = m==='cracked'?'COLLAPSED':m==='legend'?'MEASURING · 2¹⁶⁰':m==='test'?'MEASURING':'SUPERPOSITION';
+  if(m==='cracked'){
+    collapse=1; boost=1; bloom.strength=2.6;
+    pingIdx=0; pingT=0;    // fire the ping-pong to each legend
+    $('flash').classList.add('on'); setTimeout(()=>$('flash').classList.remove('on'),120);
+    $('toast').classList.add('on'); setTimeout(()=>$('toast').classList.remove('on'),2600);
+  }
+}
+
+function render(s){
+  rate=s.rate||0; coherence=s.coherence??.5;
+  $('attempts').textContent=(s.attempts||0).toLocaleString('en-US');
+  $('rate').textContent=Math.round(rate).toLocaleString('en-US')+' keys/s';
+  $('elapsed').textContent=(s.elapsed||0).toFixed(1)+'s';
+  $('pct').textContent=(s.pct||0).toFixed(6);
+  $('bar').style.width=Math.min(100,Math.max(.4,s.pct||0))+'%';
+  $('coh-val').textContent=coherence.toFixed(3);
+  $('coh-bar').style.width=(coherence*100)+'%';
+  $('ent').textContent=s.entangled??3;
+  $('phase-tag').textContent=s.phase||'idle';
+  const st=s.phase==='cracked'?'COLLAPSED':s.phase==='legend'?'MEASURING FOREVER':s.phase==='test'?'MEASURING':(s.phase||'idle').toUpperCase();
+  $('status').textContent=st;
+  $('status').className='v '+(s.phase==='cracked'?'c-warning':s.phase==='legend'?'c-primary':'');
+  if(s.foundCipher){ $('found').textContent='🔒 SEALED · '+(s.foundName||'legend'); $('found').className='v c-warning'; }
+  else { $('found').textContent=s.found||'—'; $('found').className='v '+(s.found?'c-warning':''); }
+  if(s.foundProof){
+    const p=s.foundProof;
+    $('proof').innerHTML = 'PROOF · sign & verify against '+p.address+'<br>msg: '+p.message+'<br>r: '+p.r+' s: '+p.s;
+  } else { $('proof').textContent=''; }
+  if(s.found) $('toast-sub').textContent='branch survived: test wallet';
+  if(s.legends){
+    $('ent-count').textContent=s.legends.length+' · one search';
+    $('legends').innerHTML=s.legends.map(t=>`
+      <div class="legend">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <span class="nm">${t.name}</span><span class="bal ${t.name==='HOWELLS'?'c-warning':t.name==='THOMAS'?'c-tertiary':'c-primary'}">${t.btc.toLocaleString()} BTC</span>
+        </div>
+        <div class="st">${t.story}</div>
+        <div class="ad">${t.addr}</div>
+      </div>`).join('');
+  }
+  setMode(s.phase||'idle');
+}
+
+function connect(){
+  const es=new EventSource('/events');
+  es.onmessage=e=>{try{render(JSON.parse(e.data));}catch(_){}};
+  es.onerror=()=>{};
+}
+$('btn-test')?.addEventListener('click',()=>fetch('/api/test',{method:'POST'}));
+$('btn-legend')?.addEventListener('click',()=>fetch('/api/legend',{method:'POST'}));
+connect();
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  if(!reduce) phase+=dt; else phase+=dt*.2;
+  boost=Math.max(0,boost-dt*.9);
+  collapse=Math.max(0,collapse-dt*1.4);
+
+  bUni.uTime.value=phase; bUni.uBoost.value=boost+Math.min(1,rate/60); bUni.uCollapse.value=collapse;
+
+  if(brain){
+    brainGroup.rotation.y=phase*.12; brainGroup.rotation.z=Math.sin(phase*.3)*.05;
+    const bs=(1+Math.sin(phase*1.2)*.02+boost*.05)*(1-collapse*.25);
+    brainGroup.scale.setScalar(BRAIN_SCALE*bs);
+  }
+
+  const radX=300,radZ=150;
+  nodes.forEach((n,i)=>{
+    const ang=(i/3)*Math.PI*2+phase*.16;
+    n.g.position.set(Math.cos(ang)*radX, -6+Math.sin(phase*2+i)*14, Math.sin(ang)*radZ);
+    n.g.rotation.y+=dt*.6;
+    const active=mode!=='idle';
+    n.g.children[0].material.emissiveIntensity=active?1.8+collapse*2:1.0;
+    const tp=threads[i].geometry.attributes.position.array;
+    tp[0]=0;tp[1]=0;tp[2]=0; tp[3]=n.g.position.x;tp[4]=n.g.position.y;tp[5]=n.g.position.z;
+    threads[i].geometry.attributes.position.needsUpdate=true;
+    threads[i].material.opacity=active?.22:.1;
+  });
+
+  bloom.strength += (1.0-bloom.strength)*Math.min(1,dt*3);
+  controls.update();
+  composer.render();
+}
+
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth,innerHeight);});
+animate();
+</script>
+</body>
+</html>

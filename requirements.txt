@@ -1,0 +1,4 @@
+coincurve>=21.0.0
+fido2>=2.2.1
+kyber-py>=0.0.1
+cryptography>=42.0.0
