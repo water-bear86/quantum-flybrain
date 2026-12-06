@@ -358,34 +358,28 @@ function fallbackCopy(txt){
 function flashCopy(){ copyBtn.textContent='copied'; setTimeout(()=>copyBtn.textContent='copy',1400); }
 donateBox?.addEventListener('click',copyDonate);
 copyBtn?.addEventListener('click',(e)=>{e.stopPropagation();copyDonate();});
-// word-rain background — the actual candidates being tested, falling dense
+// word-rain background — single dictionary words, one per column, falling
 let wordPool=[];
 const wr=document.getElementById('wordrain'), wctx=wr.getContext('2d');
 let wordCols=[];
-const TRAIL=18, LINE=13;
 function resizeWordRain(){
   const dpr=Math.min(devicePixelRatio,2);
   wr.width=innerWidth*dpr; wr.height=innerHeight*dpr;
   wr.style.width=innerWidth+'px'; wr.style.height=innerHeight+'px';
   wctx.setTransform(dpr,0,0,dpr,0,0);
-  const colW=46, n=Math.ceil(innerWidth/colW);
-  wordCols=Array.from({length:n},(_,i)=>({x:i*colW+Math.random()*10, y:Math.random()*innerHeight, s:.6+Math.random()*1.6, words:Array.from({length:TRAIL},()=>pickWord())}));
+  const colW=20, n=Math.ceil(innerWidth/colW);
+  wordCols=Array.from({length:n},(_,i)=>({x:i*colW+Math.random()*6, y:Math.random()*innerHeight, s:.5+Math.random()*1.5, w:pickWord()}));
 }
 function pickWord(){ return wordPool.length?wordPool[(Math.random()*wordPool.length)|0]:''; }
 function drawWordRain(){
   wctx.clearRect(0,0,innerWidth,innerHeight);
   wctx.font='9px "Space Mono",monospace';
   for(const c of wordCols){
-    for(let j=0;j<TRAIL;j++){
-      const y=c.y-j*LINE;
-      if(y<-LINE||y>innerHeight+LINE) continue;
-      wctx.fillStyle='rgba(142,213,255,'+Math.max(0,0.42-j*0.024).toFixed(2)+')';
-      const w=c.words[j]; if(w) wctx.fillText(w,c.x,y);
-    }
-    wctx.fillStyle='rgba(160,255,195,0.65)';      // bright head
-    const hw=c.words[0]; if(hw) wctx.fillText(hw,c.x,c.y);
+    if(!c.w) c.w=pickWord();
+    wctx.fillStyle='rgba(142,213,255,'+(0.18+Math.random()*0.28).toFixed(2)+')';
+    if(c.w) wctx.fillText(c.w,c.x,c.y);
     c.y+=c.s;
-    if(c.y-TRAIL*LINE>innerHeight){ c.y=-Math.random()*60; c.words=Array.from({length:TRAIL},()=>pickWord()); c.s=.6+Math.random()*1.6; }
+    if(c.y>innerHeight+20){ c.y=-20-Math.random()*innerHeight; c.w=pickWord(); c.s=.5+Math.random()*1.5; }
   }
   requestAnimationFrame(drawWordRain);
 }
