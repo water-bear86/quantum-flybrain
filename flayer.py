@@ -210,8 +210,11 @@ class Flayer:
         threading.Thread(target=self._run_test, daemon=True).start()
 
     def _run_test(self):
-        # scan the ENTIRE English dictionary (151,840 words); cracks "password" when reached
-        for w in COMBO_WORDS:
+        # scan the ENTIRE English dictionary (303,312 words) in random order;
+        # cracks "password" when it lands on it
+        words = list(COMBO_WORDS)
+        random.shuffle(words)
+        for w in words:
             _, addr = brainwallet_address(w)
             self.attempts += 1
             self.recent.append(w)
