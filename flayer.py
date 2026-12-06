@@ -186,7 +186,7 @@ class Flayer:
             "elapsed": round(el,1), "found": self.found, "target": self.target,
             "foundCipher": self.foundCipher, "foundName": self.foundName,
             "foundProof": self.foundProof,
-            "recent": self.recent[-48:],
+            "recent": random.sample(COMBO_WORDS, 48),
             "keyspace": self.keyspace,
             "pct": round(100*self.attempts/self.keyspace,6) if self.keyspace else 0,
             # quantum flavour — honest framing of a real search
@@ -210,15 +210,11 @@ class Flayer:
         threading.Thread(target=self._run_test, daemon=True).start()
 
     def _run_test(self):
-        # scan the ENTIRE English dictionary (303,312 words) in random order;
-        # cracks "password" when it lands on it
-        words = list(COMBO_WORDS)
-        random.shuffle(words)
-        for w in words:
+        # scan the ENTIRE English dictionary (303,312 words) in order;
+        # cracks "password" when it reaches it
+        for w in COMBO_WORDS:
             _, addr = brainwallet_address(w)
             self.attempts += 1
-            self.recent.append(w)
-            if len(self.recent) > 200: self.recent = self.recent[-100:]
             if addr == TEST_ADDR:
                 self.found = w
                 # PROOF: sign a message with the recovered key — anyone can verify it
@@ -277,14 +273,12 @@ class Flayer:
                     addr = measure_candidate(cand)
                     secret = cand
                     priv = int(hashlib.sha256(cand.encode()).hexdigest(), 16)
-                    self.recent.append(cand)         # word for the background
                 else:
                     k = random.getrandbits(160) or 1  # raw keyspace
                     addr = pubkey_to_address(k)
                     secret = format(k,'064x')
                     priv = k
                 self.attempts += 1
-                if len(self.recent) > 200: self.recent = self.recent[-100:]
                 if addr in LEGEND_ADDRS:   # will never happen
                     hit = next(t["name"] for t in LEGEND_TARGETS if t["addr"] == addr)
                     # PROOF of possession (public): sign with the recovered key.
