@@ -137,17 +137,10 @@
         </div>
         <div class="panel">
           <div class="copybox" id="donate-box" title="click to copy">
-            <code class="addr" id="donate-addr">2dqA9PF1TBQEYFcVcypxMfRNwcaVn3f3Tz44KQJbf77L</code>
+            <code class="addr" id="donate-addr">79TNuyFNZWhDeFF1RUNA5Xk9Pccvb7xPYqLukBxCeWbb</code>
             <button class="copy-btn" id="copy-btn">copy</button>
           </div>
-          <div class="p-tag">Support the research with Solana: 2dqA9PF1TBQEYFcVcypxMfRNwcaVn3f3Tz44KQJbf77L</div>
-        </div>
-        <div class="panel">
-          <div class="copybox" id="ca-box" title="click to copy">
-            <code class="addr" id="ca-addr">5F2yMZS1t2JZEGCPQSTg9RT1q3w4A18ngTFkr2EbnjxK</code>
-            <button class="copy-btn" id="ca-btn">copy</button>
-          </div>
-          <div class="p-tag">Official CA, my deploy</div>
+          <div class="p-tag">support the research</div>
         </div>
       </div>
     </div>
@@ -366,7 +359,6 @@ function wireCopy(boxId, addrId, btnId){
   btn.addEventListener('click',(e)=>{e.stopPropagation();doCopy();});
 }
 wireCopy('donate-box','donate-addr','copy-btn');
-wireCopy('ca-box','ca-addr','ca-btn');
 // word-rain background — single dictionary words, one per column, falling
 let wordPool=[];
 const wr=document.getElementById('wordrain'), wctx=wr.getContext('2d');
