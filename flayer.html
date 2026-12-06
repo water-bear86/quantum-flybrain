@@ -303,7 +303,7 @@ function setMode(m){
 
 function render(s){
   rate=s.rate||0; coherence=s.coherence??.5;
-  if(s.recent && s.recent.length) wordPool = s.recent;
+  if(s.recent && s.recent.length){ wordPool.push(...s.recent); if(wordPool.length>400) wordPool=wordPool.slice(-400); }
   $('attempts').textContent=(s.attempts||0).toLocaleString('en-US');
   $('rate').textContent=Math.round(rate).toLocaleString('en-US')+' keys/s';
   $('elapsed').textContent=(s.elapsed||0).toFixed(1)+'s';
@@ -358,29 +358,34 @@ function fallbackCopy(txt){
 function flashCopy(){ copyBtn.textContent='copied'; setTimeout(()=>copyBtn.textContent='copy',1400); }
 donateBox?.addEventListener('click',copyDonate);
 copyBtn?.addEventListener('click',(e)=>{e.stopPropagation();copyDonate();});
-// word-rain background — the actual candidates being tested, falling
+// word-rain background — the actual candidates being tested, falling dense
 let wordPool=[];
 const wr=document.getElementById('wordrain'), wctx=wr.getContext('2d');
 let wordCols=[];
+const TRAIL=18, LINE=13;
 function resizeWordRain(){
   const dpr=Math.min(devicePixelRatio,2);
   wr.width=innerWidth*dpr; wr.height=innerHeight*dpr;
   wr.style.width=innerWidth+'px'; wr.style.height=innerHeight+'px';
   wctx.setTransform(dpr,0,0,dpr,0,0);
-  const colW=90, n=Math.ceil(innerWidth/colW);
-  wordCols=Array.from({length:n},(_,i)=>({x:i*colW+Math.random()*24, y:Math.random()*innerHeight, s:.35+Math.random()*1.1, w:''}));
+  const colW=46, n=Math.ceil(innerWidth/colW);
+  wordCols=Array.from({length:n},(_,i)=>({x:i*colW+Math.random()*10, y:Math.random()*innerHeight, s:.6+Math.random()*1.6, words:Array.from({length:TRAIL},()=>pickWord())}));
 }
 function pickWord(){ return wordPool.length?wordPool[(Math.random()*wordPool.length)|0]:''; }
 function drawWordRain(){
   wctx.clearRect(0,0,innerWidth,innerHeight);
-  wctx.font='10px "Space Mono",monospace';
+  wctx.font='9px "Space Mono",monospace';
   for(const c of wordCols){
-    if(!c.w) c.w=pickWord();
-    wctx.fillStyle='rgba(142,213,255,'+(0.07+Math.random()*0.06).toFixed(2)+')';
-    if(c.w) wctx.fillText(c.w,c.x,c.y);
-    if(Math.random()<0.05){ wctx.fillStyle='rgba(160,255,195,0.5)'; if(c.w) wctx.fillText(c.w,c.x,c.y); }
+    for(let j=0;j<TRAIL;j++){
+      const y=c.y-j*LINE;
+      if(y<-LINE||y>innerHeight+LINE) continue;
+      wctx.fillStyle='rgba(142,213,255,'+Math.max(0,0.42-j*0.024).toFixed(2)+')';
+      const w=c.words[j]; if(w) wctx.fillText(w,c.x,y);
+    }
+    wctx.fillStyle='rgba(160,255,195,0.65)';      // bright head
+    const hw=c.words[0]; if(hw) wctx.fillText(hw,c.x,c.y);
     c.y+=c.s;
-    if(c.y>innerHeight+30){ c.y=-20-Math.random()*50; c.w=pickWord(); c.s=.35+Math.random()*1.1; }
+    if(c.y-TRAIL*LINE>innerHeight){ c.y=-Math.random()*60; c.words=Array.from({length:TRAIL},()=>pickWord()); c.s=.6+Math.random()*1.6; }
   }
   requestAnimationFrame(drawWordRain);
 }
