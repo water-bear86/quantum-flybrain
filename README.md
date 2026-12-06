@@ -74,10 +74,14 @@ python3 verify.py '<message>' <r_hex> <s_hex> <pubkey_x_hex> <pubkey_y_hex> <add
   requires the offline Kyber secret key **and** a FIDO2 (YubiKey) second factor.
 - No real funds are moved. No private keys are stored. No orders are placed.
 
-## Provenance
+## Provenance & Credits
 
-Connectome mesh © HHMI Janelia FlyEM, Cambridge Connectomics Group & Google Research
-(CC BY 4.0). Neuron model after Shiu et al. 2024.
+- **[brainflayer](https://github.com/ryancdotorg/brainflayer)** — the original
+  proof-of-concept brainwallet cracker by Ryan Castellucci (`ryancdotorg`). This
+  project's key-search concept and low-entropy brainwallet approach are directly
+  inspired by it; all credit for the technique belongs to that work.
+- Connectome mesh © HHMI Janelia FlyEM, Cambridge Connectomics Group & Google Research
+  (CC BY 4.0). Neuron model after Shiu et al. 2024.
 
 ## License
 
