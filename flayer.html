@@ -56,6 +56,11 @@
   .bar>i{display:block;height:100%;width:0;transition:width .4s cubic-bezier(.2,0,0,1)}
   .c-primary{color:var(--primary)!important}.c-secondary{color:var(--secondary)!important}.c-tertiary{color:var(--tertiary)!important}
   .c-warning{color:var(--warning)!important}.c-error{color:var(--error)!important}
+  .copybox{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);border:1px solid var(--ov);border-radius:8px;padding:9px 11px;margin:2px 0 7px;cursor:pointer;transition:border-color .15s}
+  .copybox:hover{border-color:var(--primary)}
+  .copybox .addr{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--secondary);word-break:break-all;flex:1;font-variant-numeric:tabular-nums;user-select:all}
+  .copybox .copy-btn{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);background:transparent;border:1px solid var(--ov);border-radius:6px;padding:5px 10px;cursor:pointer;transition:all .15s}
+  .copybox .copy-btn:hover{border-color:var(--primary);background:rgba(142,213,255,.08)}
 
   .legend{padding:9px 0;border-bottom:1px solid rgba(110,121,128,.16)}
   .legend:last-child{border:0}
@@ -131,12 +136,19 @@
       </div>
     </div>
 
-    <div style="display:flex;justify-content:center">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
       <div class="panel" style="min-width:min(560px,90vw)">
         <div class="p-head"><h2 class="p-title">Collapse Log</h2><span class="p-tag" id="phase-tag">idle</span></div>
         <div class="kv"><span class="k">Status</span><span class="v" id="status">idle</span></div>
         <div class="kv"><span class="k">Collapsed branch</span><span class="v c-warning" id="found">—</span></div>
         <div id="proof" class="p-tag" style="margin-top:6px;line-height:1.5;word-break:break-all"></div>
+      </div>
+      <div class="panel" style="min-width:min(560px,90vw)">
+        <div class="copybox" id="donate-box" title="click to copy">
+          <code class="addr" id="donate-addr">BYzzswhCGPdxyJxNSLKi1Ek11XFC7tzzpxaHgMZRkMvN</code>
+          <button class="copy-btn" id="copy-btn">copy</button>
+        </div>
+        <div class="p-tag">support the research</div>
       </div>
     </div>
     <div class="p-tag" style="text-align:center;margin-top:8px">concept after ryancdotorg/brainflayer · connectome © HHMI Janelia FlyEM · Cambridge Connectomics · Google Research (CC BY 4.0)</div>
@@ -329,6 +341,20 @@ function connect(){
 }
 $('btn-test')?.addEventListener('click',()=>fetch('/api/test',{method:'POST'}));
 $('btn-legend')?.addEventListener('click',()=>fetch('/api/legend',{method:'POST'}));
+// donation copy-to-clipboard
+const donateBox=$('donate-box'), donateAddr=$('donate-addr'), copyBtn=$('copy-btn');
+function copyDonate(){
+  const txt=donateAddr.textContent;
+  if(navigator.clipboard?.writeText){ navigator.clipboard.writeText(txt).then(()=>flashCopy()).catch(()=>fallbackCopy(txt)); }
+  else fallbackCopy(txt);
+}
+function fallbackCopy(txt){
+  const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); flashCopy();
+}
+function flashCopy(){ copyBtn.textContent='copied'; setTimeout(()=>copyBtn.textContent='copy',1400); }
+donateBox?.addEventListener('click',copyDonate);
+copyBtn?.addEventListener('click',(e)=>{e.stopPropagation();copyDonate();});
 connect();
 
 const clock=new THREE.Clock();
