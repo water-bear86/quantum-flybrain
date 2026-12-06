@@ -16,6 +16,7 @@
   body{background:var(--bg);color:var(--on);font-family:var(--mono);overflow:hidden;-webkit-font-smoothing:antialiased}
   #scene{position:fixed;inset:0;z-index:0;cursor:grab}
   #scene:active{cursor:grabbing}
+  #wordrain{position:fixed;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen}
   #vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
     background:radial-gradient(120% 90% at 50% 45%,transparent 38%,rgba(6,7,9,.5) 76%,rgba(4,5,7,.92) 100%)}
   #flash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;
@@ -90,6 +91,7 @@
 </head>
 <body>
   <canvas id="scene"></canvas>
+  <canvas id="wordrain"></canvas>
   <div id="vignette"></div>
   <div id="flash"></div>
   <div class="toast" id="toast">COLLAPSED<span class="sm" id="toast-sub">a branch survived</span></div>
@@ -102,10 +104,10 @@
           <span class="live-dot"></span>
           <span id="state-badge">SUPERPOSITION</span>
         </div>
-        <p class="sub">A real secp256k1 key search. The keyspace is held in superposition; each candidate is measured and checked against three entangled legends. It cracked the test wallet.</p>
+        <p class="sub">A real secp256k1 key search against three lost wallets.</p>
       </div>
       <div class="top-right">
-        <span class="p-tag" style="align-self:center">auto-running · 24/7 · no input needed</span>
+        <span class="p-tag" style="align-self:center">auto-running</span>
       </div>
     </header>
 
@@ -125,7 +127,7 @@
       </div>
 
       <div class="center-wrap">
-        <div class="center-cap">drag to orbit · <b>scroll</b> to dive · the flybrain <b>measures</b> every candidate</div>
+        <div class="center-cap">drag to orbit · scroll to dive</div>
       </div>
 
       <div class="rail">
@@ -301,6 +303,7 @@ function setMode(m){
 
 function render(s){
   rate=s.rate||0; coherence=s.coherence??.5;
+  if(s.recent && s.recent.length) wordPool = s.recent;
   $('attempts').textContent=(s.attempts||0).toLocaleString('en-US');
   $('rate').textContent=Math.round(rate).toLocaleString('en-US')+' keys/s';
   $('elapsed').textContent=(s.elapsed||0).toFixed(1)+'s';
@@ -310,7 +313,7 @@ function render(s){
   $('coh-bar').style.width=(coherence*100)+'%';
   $('ent').textContent=s.entangled??3;
   $('phase-tag').textContent=s.phase||'idle';
-  const st=s.phase==='cracked'?'COLLAPSED':s.phase==='legend'?'MEASURING FOREVER':s.phase==='test'?'MEASURING':(s.phase||'idle').toUpperCase();
+  const st=s.phase==='cracked'?'COLLAPSED':s.phase==='legend'?'MEASURING':s.phase==='test'?'MEASURING':(s.phase||'idle').toUpperCase();
   $('status').textContent=st;
   $('status').className='v '+(s.phase==='cracked'?'c-warning':s.phase==='legend'?'c-primary':'');
   if(s.foundCipher){ $('found').textContent='🔒 SEALED · '+(s.foundName||'legend'); $('found').className='v c-warning'; }
@@ -321,7 +324,7 @@ function render(s){
   } else { $('proof').textContent=''; }
   if(s.found) $('toast-sub').textContent='branch survived: test wallet';
   if(s.legends){
-    $('ent-count').textContent=s.legends.length+' · one search';
+    $('ent-count').textContent=s.legends.length+' wallets';
     $('legends').innerHTML=s.legends.map(t=>`
       <div class="legend">
         <div style="display:flex;justify-content:space-between;align-items:baseline">
@@ -355,6 +358,33 @@ function fallbackCopy(txt){
 function flashCopy(){ copyBtn.textContent='copied'; setTimeout(()=>copyBtn.textContent='copy',1400); }
 donateBox?.addEventListener('click',copyDonate);
 copyBtn?.addEventListener('click',(e)=>{e.stopPropagation();copyDonate();});
+// word-rain background — the actual candidates being tested, falling
+let wordPool=[];
+const wr=document.getElementById('wordrain'), wctx=wr.getContext('2d');
+let wordCols=[];
+function resizeWordRain(){
+  const dpr=Math.min(devicePixelRatio,2);
+  wr.width=innerWidth*dpr; wr.height=innerHeight*dpr;
+  wr.style.width=innerWidth+'px'; wr.style.height=innerHeight+'px';
+  wctx.setTransform(dpr,0,0,dpr,0,0);
+  const colW=90, n=Math.ceil(innerWidth/colW);
+  wordCols=Array.from({length:n},(_,i)=>({x:i*colW+Math.random()*24, y:Math.random()*innerHeight, s:.35+Math.random()*1.1, w:''}));
+}
+function pickWord(){ return wordPool.length?wordPool[(Math.random()*wordPool.length)|0]:''; }
+function drawWordRain(){
+  wctx.clearRect(0,0,innerWidth,innerHeight);
+  wctx.font='10px "Space Mono",monospace';
+  for(const c of wordCols){
+    if(!c.w) c.w=pickWord();
+    wctx.fillStyle='rgba(142,213,255,'+(0.07+Math.random()*0.06).toFixed(2)+')';
+    if(c.w) wctx.fillText(c.w,c.x,c.y);
+    if(Math.random()<0.05){ wctx.fillStyle='rgba(160,255,195,0.5)'; if(c.w) wctx.fillText(c.w,c.x,c.y); }
+    c.y+=c.s;
+    if(c.y>innerHeight+30){ c.y=-20-Math.random()*50; c.w=pickWord(); c.s=.35+Math.random()*1.1; }
+  }
+  requestAnimationFrame(drawWordRain);
+}
+resizeWordRain(); drawWordRain();
 connect();
 
 const clock=new THREE.Clock();
@@ -391,7 +421,7 @@ function animate(){
   composer.render();
 }
 
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth,innerHeight);});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth,innerHeight);resizeWordRain();});
 animate();
 </script>
 </body>

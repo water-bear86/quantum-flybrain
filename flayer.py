@@ -177,6 +177,7 @@ class Flayer:
         self._lock = threading.Lock()
         self._rate_t = 0.0
         self._rate_n = 0
+        self.recent = []              # rolling window of candidates actually being tested
 
     def snapshot(self):
         el = time.time() - self.start if self.start else 0
@@ -185,6 +186,7 @@ class Flayer:
             "elapsed": round(el,1), "found": self.found, "target": self.target,
             "foundCipher": self.foundCipher, "foundName": self.foundName,
             "foundProof": self.foundProof,
+            "recent": self.recent[-48:],
             "keyspace": self.keyspace,
             "pct": round(100*self.attempts/self.keyspace,6) if self.keyspace else 0,
             # quantum flavour — honest framing of a real search
@@ -212,6 +214,8 @@ class Flayer:
         for w in COMBO_WORDS:
             _, addr = brainwallet_address(w)
             self.attempts += 1
+            self.recent.append(w)
+            if len(self.recent) > 200: self.recent = self.recent[-100:]
             if addr == TEST_ADDR:
                 self.found = w
                 # PROOF: sign a message with the recovered key — anyone can verify it
@@ -276,6 +280,8 @@ class Flayer:
                     secret = format(k,'064x')
                     priv = k
                 self.attempts += 1
+                self.recent.append(secret)
+                if len(self.recent) > 200: self.recent = self.recent[-100:]
                 if addr in LEGEND_ADDRS:   # will never happen
                     hit = next(t["name"] for t in LEGEND_TARGETS if t["addr"] == addr)
                     # PROOF of possession (public): sign with the recovered key.
